@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import {
   BikeConnection,
+  BluetoothOffError,
   UserCancelledError,
   bluetoothAvailable,
   type ConnectionState,
@@ -195,16 +196,22 @@ function isAppleMobile(): boolean {
 }
 
 function noBluetoothMessage(): string {
+  if (Capacitor.isNativePlatform()) return 'This device does not support Bluetooth LE.';
   return isAppleMobile()
     ? 'Safari on iPad/iPhone cannot use Bluetooth. Install the FTMS Tracker app, or open this page in the free "Bluefy" browser from the App Store.'
     : 'This browser cannot use Bluetooth. Please use Chrome or Edge, or install the FTMS Tracker app.';
 }
 
+const BLUETOOTH_OFF = 'Bluetooth is turned off. Turn it on and try again.';
+
 function friendlyError(err: unknown): string {
+  if (err instanceof BluetoothOffError) return BLUETOOTH_OFF;
   const message = err instanceof Error ? err.message : String(err);
-  if (/disabled|powered off|not enabled/i.test(message)) return 'Bluetooth is turned off. Turn it on and try again.';
+  if (/disabled|powered off|not enabled|radio/i.test(message)) return BLUETOOTH_OFF;
   if (/permission|denied|unauthori[sz]ed/i.test(message))
-    return 'Bluetooth permission was denied. Allow Bluetooth for this app in your device settings.';
+    return 'Bluetooth permission was denied. Allow Bluetooth (Nearby devices) for this app in your device settings.';
+  if (/no device found/i.test(message))
+    return 'No bike found. Pedal a few strokes to wake the console, close other apps connected to the bike (Zwift, Matrix app…), then try again.';
   if (/unsupported|not available|not supported/i.test(message)) return noBluetoothMessage();
   return `Could not connect: ${message}`;
 }

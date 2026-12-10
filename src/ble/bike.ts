@@ -41,6 +41,7 @@ export interface BikeEvents {
 }
 
 export class UserCancelledError extends Error {}
+export class BluetoothOffError extends Error {}
 
 /** True when this browser / app can talk Bluetooth LE at all. */
 export function bluetoothAvailable(): boolean {
@@ -105,10 +106,18 @@ export class BikeConnection {
   }
 
   private async initialize(): Promise<void> {
-    if (this.initialized) return;
-    // Android 12+: scan without asking for location permission.
-    await BleClient.initialize({ androidNeverForLocation: true });
-    this.initialized = true;
+    if (!this.initialized) {
+      // Android 12+: scan without asking for location permission.
+      await BleClient.initialize({ androidNeverForLocation: true });
+      this.initialized = true;
+    }
+    if (await BleClient.isEnabled()) return;
+    // Android can show the system "turn on Bluetooth?" prompt; iOS cannot.
+    if (Capacitor.getPlatform() === 'android') {
+      await BleClient.requestEnable().catch(() => undefined);
+      if (await BleClient.isEnabled()) return;
+    }
+    throw new BluetoothOffError();
   }
 
   private async open(state: 'connecting' | 'reconnecting'): Promise<void> {
