@@ -1,0 +1,378 @@
+:root {
+  --bg: #0b0f14;
+  --panel: #141a22;
+  --panel-edge: #232c38;
+  --text: #eef2f6;
+  --muted: #8b97a6;
+  --power: #ff8a3d;
+  --cadence: #3db8ff;
+  --speed: #3ddc97;
+  --calories: #ff5c7a;
+  --ok: #3ddc97;
+  --warn: #ffc542;
+  --radius: 18px;
+  --gap: clamp(8px, 1.6vmin, 16px);
+
+  color-scheme: dark;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    Arial,
+    sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-height: 100dvh;
+  padding: max(var(--gap), env(safe-area-inset-top)) max(var(--gap), env(safe-area-inset-right))
+    max(var(--gap), env(safe-area-inset-bottom)) max(var(--gap), env(safe-area-inset-left));
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.7em 1.3em;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--cadence);
+  outline-offset: 2px;
+}
+
+button.primary {
+  background: var(--text);
+  color: var(--bg);
+}
+
+button.primary.danger {
+  background: #2a1218;
+  color: var(--calories);
+  box-shadow: inset 0 0 0 1.5px var(--calories);
+}
+
+button.secondary {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1.5px var(--panel-edge);
+}
+
+button.link {
+  background: none;
+  padding: 0.4em 0.2em;
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* ---------- top bar ---------- */
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 1.1rem;
+  letter-spacing: 0.01em;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin-right: auto;
+  min-width: 0;
+}
+
+#status-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #4a5563;
+}
+
+.status[data-state='connecting'] .dot,
+.status[data-state='reconnecting'] .dot {
+  background: var(--warn);
+  animation: pulse 1s ease-in-out infinite;
+}
+
+.status[data-state='connected'] .dot {
+  background: var(--ok);
+}
+
+.status[data-state='demo'] .dot {
+  background: var(--cadence);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+}
+
+/* ---------- notice ---------- */
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #2a2312;
+  color: #ffe3a3;
+  box-shadow: inset 0 0 0 1px #57461c;
+  line-height: 1.4;
+}
+
+.notice[hidden] {
+  display: none;
+}
+
+.notice a {
+  color: inherit;
+}
+
+#notice-text {
+  flex: 1;
+}
+
+.notice-close {
+  background: none;
+  padding: 0 4px;
+  color: inherit;
+  font-size: 1rem;
+}
+
+/* ---------- metric tiles ---------- */
+
+.tiles {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--gap);
+  min-height: 0;
+}
+
+.tile {
+  --accent: var(--text);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  min-height: 9rem;
+  padding: clamp(10px, 2vmin, 24px);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--panel-edge);
+  overflow: hidden;
+}
+
+.tile::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 5px;
+  background: var(--accent);
+}
+
+.tile.power {
+  --accent: var(--power);
+}
+.tile.cadence {
+  --accent: var(--cadence);
+}
+.tile.speed {
+  --accent: var(--speed);
+}
+.tile.calories {
+  --accent: var(--calories);
+}
+
+.tile h2 {
+  margin: 0;
+  font-size: clamp(0.9rem, 2.6vmin, 1.5rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.value {
+  display: flex;
+  align-items: baseline;
+  gap: 0.15em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  margin: 0.1em 0;
+}
+
+.value > span:first-child {
+  font-size: clamp(3rem, 15vmin, 11rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.unit {
+  font-size: clamp(1rem, 3.4vmin, 2.2rem);
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.sub {
+  font-size: clamp(0.8rem, 2vmin, 1.1rem);
+  color: var(--muted);
+  min-height: 1.2em;
+  text-align: center;
+}
+
+/* ---------- totals ---------- */
+
+.totals {
+  display: flex;
+  justify-content: space-around;
+  flex-wrap: wrap;
+  gap: var(--gap);
+  padding: clamp(10px, 1.8vmin, 18px) var(--gap);
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--panel-edge);
+}
+
+.total {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 6.5em;
+}
+
+.total[hidden] {
+  display: none;
+}
+
+.label {
+  font-size: clamp(0.72rem, 1.8vmin, 0.95rem);
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.figure {
+  font-size: clamp(1.3rem, 4.4vmin, 2.6rem);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Wide screens (iPad landscape, desktop): one row of four tiles. */
+@media (min-aspect-ratio: 16/10) and (min-width: 900px) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .value > span:first-child {
+    font-size: clamp(3rem, 8vw, 9rem);
+  }
+}
+
+/* Phones in landscape: one row of four compact tiles. */
+@media (orientation: landscape) and (max-height: 500px) {
+  .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .tile {
+    min-height: 0;
+  }
+  .value > span:first-child {
+    font-size: clamp(2rem, 7.5vw, 5rem);
+  }
+  .bar,
+  .links {
+    font-size: 0.85rem;
+  }
+  .bar button {
+    padding: 0.5em 1.1em;
+  }
+  .totals {
+    padding-block: 6px;
+  }
+  .links button {
+    padding-block: 0;
+  }
+}
+
+/* Small phones in portrait: stack tiles. */
+@media (max-width: 420px) {
+  .tiles {
+    grid-template-columns: 1fr;
+  }
+  .tile {
+    min-height: 7rem;
+  }
+  .value > span:first-child {
+    font-size: clamp(2.8rem, 16vw, 5rem);
+  }
+}

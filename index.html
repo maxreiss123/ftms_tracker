@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no"
+    />
+    <meta name="theme-color" content="#0b0f14" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="FTMS Tracker" />
+    <meta name="description" content="Live power, cadence, speed and calories from your indoor bike." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <title>FTMS Tracker</title>
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">
+        <img src="./icons/icon.svg" alt="" width="28" height="28" />
+        <span>FTMS Tracker</span>
+      </div>
+      <div class="status" id="status" data-state="disconnected" role="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span>
+        <span id="status-text">Not connected</span>
+      </div>
+      <div class="actions">
+        <button id="reset" type="button" class="secondary">Reset</button>
+        <button id="connect" type="button" class="primary">Connect bike</button>
+      </div>
+    </header>
+
+    <div id="notice" class="notice" hidden>
+      <span id="notice-text"></span>
+      <button id="notice-close" type="button" class="notice-close" aria-label="Dismiss">✕</button>
+    </div>
+
+    <main class="tiles">
+      <section class="tile power" aria-label="Power">
+        <h2>Power</h2>
+        <div class="value"><span id="power">–</span><span class="unit">W</span></div>
+        <div class="sub" id="power-sub">&nbsp;</div>
+      </section>
+      <section class="tile cadence" aria-label="Cadence">
+        <h2>Cadence</h2>
+        <div class="value"><span id="cadence">–</span><span class="unit">rpm</span></div>
+        <div class="sub" id="cadence-sub">&nbsp;</div>
+      </section>
+      <section class="tile speed" aria-label="Speed">
+        <h2>Speed</h2>
+        <div class="value"><span id="speed">–</span><span class="unit">km/h</span></div>
+        <div class="sub" id="speed-sub">&nbsp;</div>
+      </section>
+      <section class="tile calories" aria-label="Calories">
+        <h2>Calories</h2>
+        <div class="value"><span id="calories">0</span><span class="unit">kcal</span></div>
+        <div class="sub" id="calories-sub">&nbsp;</div>
+      </section>
+    </main>
+
+    <footer class="totals">
+      <div class="total">
+        <span class="label">Time</span>
+        <span class="figure" id="time">0:00</span>
+      </div>
+      <div class="total">
+        <span class="label">Distance</span>
+        <span class="figure"><span id="distance">0.00</span> km</span>
+      </div>
+      <div class="total">
+        <span class="label">Avg power</span>
+        <span class="figure"><span id="avg-power">–</span> W</span>
+      </div>
+      <div class="total" id="hr-wrap" hidden>
+        <span class="label">Heart rate</span>
+        <span class="figure"><span id="hr">–</span> bpm</span>
+      </div>
+    </footer>
+
+    <nav class="links">
+      <button id="show-all" type="button" class="link">Bike not listed? Show all devices</button>
+      <span aria-hidden="true">·</span>
+      <button id="demo" type="button" class="link">Try demo</button>
+    </nav>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
