@@ -43,12 +43,22 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+      - name: Set version
+        # v1.2.3 tag -> 1.2.3; other builds -> 0.0.<run number>
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.${GITHUB_RUN_NUMBER}"; fi
+          echo "APP_VERSION=$v" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
-      - name: Build debug APK
+      - name: Build APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
+      - name: Check signature
+        continue-on-error: true
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -m1 "certificate DN"
       - run: cp android/app/build/outputs/apk/debug/app-debug.apk ftms-tracker.apk
       - uses: actions/upload-artifact@v4
         with:
@@ -66,6 +76,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Set version
+        # v1.2.3 tag -> 1.2.3; other builds -> 0.0.<run number>
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then v="${GITHUB_REF_NAME#v}"; else v="0.0.${GITHUB_RUN_NUMBER}"; fi
+          echo "APP_VERSION=$v" >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run build
       - run: npx cap sync ios
@@ -78,6 +93,7 @@ jobs:
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
             build
       - name: Package IPA
         run: |
@@ -106,4 +122,21 @@ jobs:
           files: |
             ftms-tracker.apk
             ftms-tracker-unsigned.ipa
-          generate_release_notes: true
+          make_latest: true
+          body: |
+            ## Install
+
+            **Android phone / tablet**
+            1. On the device, tap **ftms-tracker.apk** below to download it.
+            2. Open the download. If asked, allow your browser to *install unknown apps*, then tap **Install**.
+            3. Start *FTMS Tracker*, tap **Connect bike**, allow *Nearby devices*, pick your bike.
+
+            Newer versions install over the old one; you don't need to uninstall first.
+
+            **iPad / iPhone**
+            Apple only runs apps that are signed for your device. Install **ftms-tracker-unsigned.ipa** with
+            [Sideloadly](https://sideloadly.io) (Windows/Mac) or [AltStore](https://altstore.io) and your Apple ID.
+            With a free Apple ID the app must be refreshed every 7 days.
+            No computer at hand? See the README for using the web version in the *Bluefy* browser.
+
+            **Tip:** pedal a few strokes to wake the bike, and close other apps (Zwift, Matrix app, …) that may be connected to it.

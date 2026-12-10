@@ -17,6 +17,15 @@ The same code runs as:
 - a native **iPad / iPhone** app,
 - a **web app** you can install from the browser (Android Chrome, desktop Chrome/Edge).
 
+## Download
+
+| Device | File | How |
+| ------ | ---- | --- |
+| Android | [**ftms-tracker.apk**](https://github.com/maxreiss123/ftms_tracker/releases/latest/download/ftms-tracker.apk) | Tap the link on the phone/tablet, open the file, tap **Install**. |
+| iPad / iPhone | [ftms-tracker-unsigned.ipa](https://github.com/maxreiss123/ftms_tracker/releases/latest/download/ftms-tracker-unsigned.ipa) | Needs signing with your Apple ID, see [below](#install-on-ipad-or-iphone). |
+
+All versions are on the [Releases page](https://github.com/maxreiss123/ftms_tracker/releases).
+
 ## Which bikes work?
 
 Any bike or trainer that sends data over Bluetooth using one of the standard
@@ -38,11 +47,13 @@ calculated from your power output.
 
 **Option A – the app (APK)**
 
-1. Open the repository's **Actions** tab → latest *Build apps* run →
-   download **ftms-tracker-android** (it's a zip with `ftms-tracker.apk` inside).
-   If a release exists, you can also grab `ftms-tracker.apk` from **Releases**.
-2. Open the APK on your phone/tablet and allow *Install unknown apps* when asked.
+1. On the phone/tablet, open the
+   [ftms-tracker.apk download link](https://github.com/maxreiss123/ftms_tracker/releases/latest/download/ftms-tracker.apk).
+2. Open the downloaded file. If Android asks, allow your browser to
+   *install unknown apps*, then tap **Install**.
 3. Start the app, tap **Connect bike**, allow *Nearby devices*, pick your bike.
+
+New versions install over the old one; no need to uninstall first.
 
 **Option B – web app (no install file needed)**
 
@@ -71,10 +82,11 @@ developer account removes that limit.
 
 **Option B – sideload the ready-made IPA (Windows or Mac, no Xcode)**
 
-Download **ftms-tracker-ios** from the latest *Build apps* run (or
-`ftms-tracker-unsigned.ipa` from **Releases**) and install it with a sideloading
-tool such as **Sideloadly** or **AltStore** using your Apple ID. The same 7-day
-limit applies to free Apple IDs.
+Download
+[ftms-tracker-unsigned.ipa](https://github.com/maxreiss123/ftms_tracker/releases/latest/download/ftms-tracker-unsigned.ipa)
+on your computer and install it on the iPad with **Sideloadly** or **AltStore**
+using your Apple ID. The same 7-day limit applies to free Apple IDs.
+AltStore can refresh the app by itself while your computer is on the same Wi-Fi.
 
 **Option C – no install at all**
 
@@ -142,4 +154,13 @@ android/ ios/      Capacitor native projects
 
 `.github/workflows/build.yml` runs on every push. It runs the tests, builds
 the Android APK and an unsigned iOS IPA, and uploads them as run artifacts.
-Pushing a tag such as `v1.0.0` also attaches both files to a GitHub Release.
+Pushing a tag such as `v1.0.1` publishes both files as a GitHub Release, which
+updates the download links above:
+
+```bash
+git tag v1.0.1 && git push origin v1.0.1
+```
+
+The APK is signed with the debug key in `android/app/debug.keystore`, so every
+build can be installed over the previous one. That key is meant for personal
+sideloading; use your own private key if you ever publish to the Play Store.
