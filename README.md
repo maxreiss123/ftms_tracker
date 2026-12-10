@@ -154,12 +154,12 @@ android/ ios/      Capacitor native projects
 
 `.github/workflows/build.yml` runs on every push. It runs the tests, builds
 the Android APK and an unsigned iOS IPA, and uploads them as run artifacts.
-Pushing a tag such as `v1.0.1` publishes both files as a GitHub Release, which
-updates the download links above:
 
-```bash
-git tag v1.0.1 && git push origin v1.0.1
-```
+On the default branch it also publishes both files as the GitHub Release
+`v<version>`, using `version` from `package.json`, which is what the
+download links above point to. Pushes with the same version refresh that
+release's files. Bump the version (for example `npm version patch`) to start
+a new release. Pushing a `v*` tag works too.
 
 The APK is signed with the debug key in `android/app/debug.keystore`, so every
 build can be installed over the previous one. That key is meant for personal
