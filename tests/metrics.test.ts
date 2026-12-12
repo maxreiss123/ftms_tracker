@@ -108,6 +108,7 @@ describe('WorkoutSession', () => {
     expect(m.caloriesSource).toBe('power');
     expect(m.caloriesKcal).toBeCloseTo(caloriesFromWork(200 * 60));
     expect(m.workKj).toBeCloseTo(12);
+    expect(m.powerKcal).toBeCloseTo(caloriesFromWork(12_000));
   });
 
   it('uses the bike calorie counter when asked to, ignoring earlier totals', () => {

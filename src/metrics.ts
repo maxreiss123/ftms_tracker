@@ -25,6 +25,8 @@ export interface Metrics {
   caloriesSource: CalorieSource | null;
   /** Mechanical work at the pedals, kJ. */
   workKj: number;
+  /** Food energy burned for that work (power-based estimate), kcal. */
+  powerKcal: number;
   distanceKm: number;
   /** Time spent pedalling; pauses automatically when you stop. */
   movingTimeS: number;
@@ -208,6 +210,7 @@ export class WorkoutSession {
       caloriesKcal: calories.kcal,
       caloriesSource: calories.source,
       workKj: this.workJ / 1000,
+      powerKcal: caloriesFromWork(this.workJ),
       distanceKm:
         (this.bikeDistance.reporting ? this.bikeDistance.total : this.integratedDistanceM) / 1000,
       movingTimeS,

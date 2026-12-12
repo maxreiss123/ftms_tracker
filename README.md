@@ -8,7 +8,8 @@ read while riding:
 | ----- | ------- | ----- | -------- | ---------- |
 | W     | rpm     | km/h  | kcal     | bpm        |
 
-…plus riding time, distance, average and max power, and the work done (kJ).
+…plus riding time, distance, average and max power, and the calories burned
+according to your pedal power.
 The screen stays on while you ride, and the timer pauses by itself when you
 stop pedalling. Heart rate comes from a watch or chest strap (see
 [Heart rate](#heart-rate)).
@@ -151,7 +152,7 @@ heart-rate profile:
 | Cadence  | Bike (FTMS), or from crank revolutions (Cycling Power / Speed & Cadence). |
 | Speed    | Bike if it reports a real speed. Otherwise estimated from power for a flat road: your weight + 10 kg bike, CdA 0.32 m², Crr 0.005. |
 | Calories | *Automatic* (default): from heart rate while a heart rate is available (Keytel et al. 2005 formula, using weight, age and sex; similar to sports watches), otherwise from power: mechanical work ÷ 24 % muscle efficiency (≈ 1 kcal per kJ). The bike console's own counter is used only if you choose it in Settings: some bikes report the mechanical work there, which is only about a quarter of what you burn. |
-| Work     | Power × time, in kJ. Roughly equal to the kcal you burn on a bike. |
+| By power | Calories burned according to your pedal power (work ÷ 24 % efficiency), shown next to the heart-rate calories for comparison. |
 | Heart rate | Heart-rate sensor if connected, otherwise the bike's (if it has a receiver). |
 | Distance | Bike's distance counter if it counts, otherwise speed × time. |
 | Time     | Counts only while you pedal. |

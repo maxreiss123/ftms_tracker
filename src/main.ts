@@ -44,7 +44,7 @@ const ui = {
   time: $('time'),
   distance: $('distance'),
   avgPower: $('avg-power'),
-  work: $('work'),
+  powerKcal: $('power-kcal'),
   dialog: $<HTMLDialogElement>('settings-dialog'),
   form: $<HTMLFormElement>('settings-form'),
   settingsCancel: $<HTMLButtonElement>('settings-cancel'),
@@ -114,7 +114,7 @@ function render(m: Metrics): void {
   setText(ui.time, fmtDuration(m.movingTimeS));
   setText(ui.distance, m.distanceKm.toFixed(2));
   setText(ui.avgPower, fmtInt(m.avgPowerW));
-  setText(ui.work, String(Math.round(m.workKj)));
+  setText(ui.powerKcal, String(Math.floor(m.powerKcal)));
 }
 
 function renderHeartRateCaption(m: Metrics): void {
