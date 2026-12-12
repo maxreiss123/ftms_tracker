@@ -149,9 +149,12 @@ jobs:
             Newer versions install over the old one; you don't need to uninstall first.
 
             **iPad / iPhone**
-            Apple only runs apps that are signed for your device. Install **ftms-tracker-unsigned.ipa** with
-            [Sideloadly](https://sideloadly.io) (Windows/Mac) or [AltStore](https://altstore.io) and your Apple ID.
-            With a free Apple ID the app must be refreshed every 7 days.
-            No computer at hand? See the README for using the web version in the *Bluefy* browser.
+            iPadOS refuses app files that aren't signed for your device ("integrity could not be verified").
+            Easiest: open the web version in the free *Bluefy* browser (see the README).
+            Or install **ftms-tracker-unsigned.ipa** from a Windows PC or Mac with
+            [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io) and your Apple ID, then on the iPad
+            turn on *Settings → Privacy & Security → Developer Mode*. With a free Apple ID the app must be refreshed every 7 days.
+
+            **Heart rate:** on a Huawei watch open *Settings → HR Data Broadcasts*, then tap *Heart rate → Connect* in the app.
 
             **Tip:** pedal a few strokes to wake the bike, and close other apps (Zwift, Matrix app, …) that may be connected to it.

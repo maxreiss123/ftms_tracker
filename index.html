@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="FTMS Tracker" />
-    <meta name="description" content="Live power, cadence, speed and calories from your indoor bike." />
+    <meta name="description" content="Live power, cadence, speed, heart rate and calories from your indoor bike." />
     <link rel="manifest" href="./manifest.webmanifest" />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
@@ -29,6 +29,14 @@
         <span id="status-text">Not connected</span>
       </div>
       <div class="actions">
+        <button id="settings" type="button" class="secondary icon" aria-label="Settings" title="Settings">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"
+            />
+          </svg>
+        </button>
         <button id="reset" type="button" class="secondary">Reset</button>
         <button id="connect" type="button" class="primary">Connect bike</button>
       </div>
@@ -60,6 +68,14 @@
         <div class="value"><span id="calories">0</span><span class="unit">kcal</span></div>
         <div class="sub" id="calories-sub">&nbsp;</div>
       </section>
+      <section class="tile heart" aria-label="Heart rate">
+        <h2>Heart rate</h2>
+        <div class="value"><span id="hr">–</span><span class="unit">bpm</span></div>
+        <div class="sub hr-sub">
+          <span id="hr-sub"></span>
+          <button id="hr-connect" type="button" class="pill" aria-label="Connect heart rate sensor">Connect</button>
+        </div>
+      </section>
     </main>
 
     <footer class="totals">
@@ -75,9 +91,9 @@
         <span class="label">Avg power</span>
         <span class="figure"><span id="avg-power">–</span> W</span>
       </div>
-      <div class="total" id="hr-wrap" hidden>
-        <span class="label">Heart rate</span>
-        <span class="figure"><span id="hr">–</span> bpm</span>
+      <div class="total">
+        <span class="label">Work</span>
+        <span class="figure"><span id="work">0</span> kJ</span>
       </div>
     </footer>
 
@@ -86,6 +102,41 @@
       <span aria-hidden="true">·</span>
       <button id="demo" type="button" class="link">Try demo</button>
     </nav>
+
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <form method="dialog" id="settings-form">
+        <h2 id="settings-title">Settings</h2>
+        <p class="hint">Used for heart-rate calories and the speed estimate.</p>
+        <div class="fields">
+          <label>
+            Weight (kg)
+            <input name="weightKg" type="number" inputmode="decimal" min="25" max="250" step="0.5" required />
+          </label>
+          <label>
+            Age (years)
+            <input name="ageYears" type="number" inputmode="numeric" min="10" max="100" step="1" required />
+          </label>
+          <fieldset>
+            <legend>Sex</legend>
+            <label class="choice"><input type="radio" name="sex" value="male" /> Male</label>
+            <label class="choice"><input type="radio" name="sex" value="female" /> Female</label>
+          </fieldset>
+          <label>
+            Calories from
+            <select name="calories">
+              <option value="auto">Automatic (heart rate, else power)</option>
+              <option value="heart-rate">Heart rate (needs a sensor)</option>
+              <option value="power">Power only</option>
+              <option value="bike">Bike console's counter</option>
+            </select>
+          </label>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="secondary" id="settings-cancel">Cancel</button>
+          <button type="submit" class="primary" value="save">Save</button>
+        </div>
+      </form>
+    </dialog>
 
     <script type="module" src="./src/main.ts"></script>
   </body>

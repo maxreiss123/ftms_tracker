@@ -4,6 +4,7 @@ import {
   WheelSpeed,
   parseCsc,
   parseCyclingPower,
+  parseHeartRate,
   parseIndoorBikeData,
 } from '../src/ble/parsers';
 import { encodeIndoorBikeData } from '../src/demo';
@@ -122,5 +123,22 @@ describe('WheelSpeed', () => {
     w.update({ revs: 0, eventTime: 0, timeBase: 1024 }, 0);
     // 5 revs * 2 m in 1 s => 10 m/s => 36 km/h
     expect(w.update({ revs: 5, eventTime: 1024, timeBase: 1024 }, 1000)).toBeCloseTo(36);
+  });
+});
+
+describe('parseHeartRate (0x2A37)', () => {
+  it('reads 8-bit and 16-bit heart rates', () => {
+    expect(parseHeartRate(bytes(0x00, 0x48))).toBe(72);
+    expect(parseHeartRate(bytes(0x16, 0x8c, 0x20, 0x03))).toBe(140); // with RR interval after it
+    expect(parseHeartRate(bytes(0x01, 0x2c, 0x01))).toBe(300);
+  });
+
+  it('returns undefined for an empty packet', () => {
+    expect(parseHeartRate(bytes())).toBeUndefined();
+  });
+
+  it('parses the heart rate the demo bike encodes', () => {
+    const v = encodeIndoorBikeData({ speedKmh: 30, cadenceRpm: 90, powerW: 200, heartRateBpm: 151 });
+    expect(parseIndoorBikeData(v).heartRateBpm).toBe(151);
   });
 });

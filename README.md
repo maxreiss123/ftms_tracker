@@ -4,12 +4,14 @@ A simple full-screen dashboard for your indoor bike (built with a Matrix indoor
 cycle in mind). It connects over Bluetooth and shows, in big numbers you can
 read while riding:
 
-| Power | Cadence | Speed | Calories |
-| ----- | ------- | ----- | -------- |
-| W     | rpm     | km/h  | kcal     |
+| Power | Cadence | Speed | Calories | Heart rate |
+| ----- | ------- | ----- | -------- | ---------- |
+| W     | rpm     | km/h  | kcal     | bpm        |
 
-…plus riding time, distance, average and max power. The screen stays on while
-you ride, and the timer pauses by itself when you stop pedalling.
+…plus riding time, distance, average and max power, and the work done (kJ).
+The screen stays on while you ride, and the timer pauses by itself when you
+stop pedalling. Heart rate comes from a watch or chest strap (see
+[Heart rate](#heart-rate)).
 
 The same code runs as:
 
@@ -22,7 +24,7 @@ The same code runs as:
 | Device | File | How |
 | ------ | ---- | --- |
 | Android | [**ftms-tracker.apk**](https://github.com/maxreiss123/ftms_tracker/releases/latest/download/ftms-tracker.apk) | Tap the link on the phone/tablet, open the file, tap **Install**. |
-| iPad / iPhone | [ftms-tracker-unsigned.ipa](https://github.com/maxreiss123/ftms_tracker/releases/latest/download/ftms-tracker-unsigned.ipa) | Needs signing with your Apple ID, see [below](#install-on-ipad-or-iphone). |
+| iPad / iPhone | Web version in the *Bluefy* browser, or [ftms-tracker-unsigned.ipa](https://github.com/maxreiss123/ftms_tracker/releases/latest/download/ftms-tracker-unsigned.ipa) | The IPA can't be installed directly, see [below](#install-on-ipad-or-iphone). |
 
 All versions are on the [Releases page](https://github.com/maxreiss123/ftms_tracker/releases).
 
@@ -36,8 +38,8 @@ fitness profiles:
 
 When the bike doesn't send speed, the app calculates a road-equivalent speed
 from your power (like Zwift does) and labels it *estimated from power*.
-Calories come from the bike's own counter when it has one. Otherwise they are
-calculated from your power output.
+Calories are calculated from your heart rate when a sensor is connected,
+otherwise from your power output (see [below](#how-the-numbers-are-calculated)).
 
 > Bluetooth bikes usually accept **one connection at a time**. Close the
 > Matrix app, Zwift, Kinomap etc. before connecting, and pedal a few strokes
@@ -63,9 +65,32 @@ in **Chrome** and choose **⋮ → Install app / Add to Home screen**.
 ## Install on iPad (or iPhone)
 
 Apple doesn't let browsers like Safari talk to Bluetooth devices, so on iPad
-you need either the native app or a Bluetooth-capable browser.
+you need either a Bluetooth-capable browser or the native app. Apple also
+blocks downloaded app files: an IPA only installs after it has been signed for
+your device. Opening the IPA directly, or using an online/on-device signing
+service, ends with *"This app cannot be installed because its integrity could
+not be verified"*.
 
-**Option A – build with Xcode (needs a Mac)**
+**Option A – web version in Bluefy (easiest, no computer)**
+
+Install the free **Bluefy – Web BLE Browser** from the App Store and open the
+web version's address in it (see [Web version](#web-version)). Add it to the
+home screen from Bluefy's menu if you like.
+
+**Option B – sideload the ready-made IPA (needs a Windows PC or Mac)**
+
+Download
+[ftms-tracker-unsigned.ipa](https://github.com/maxreiss123/ftms_tracker/releases/latest/download/ftms-tracker-unsigned.ipa)
+on your computer, connect the iPad with a cable and install it with
+**Sideloadly** or **AltStore**, signing in with your Apple ID. Then, on the iPad:
+
+1. *Settings → Privacy & Security → Developer Mode* → on (the iPad restarts).
+2. *Settings → General → VPN & Device Management* → trust your Apple ID.
+
+With a free Apple ID the app has to be refreshed every 7 days. AltStore does
+that by itself while your computer is on the same Wi-Fi.
+
+**Option C – build with Xcode (needs a Mac)**
 
 ```bash
 npm install
@@ -78,34 +103,40 @@ team (a free Apple ID works). If Xcode says the bundle id is taken, change
 select it as the run destination and press ▶. On the iPad, trust the developer
 under *Settings → General → VPN & Device Management*.
 With a free Apple ID the app has to be re-installed every 7 days; a paid
-developer account removes that limit.
-
-**Option B – sideload the ready-made IPA (Windows or Mac, no Xcode)**
-
-Download
-[ftms-tracker-unsigned.ipa](https://github.com/maxreiss123/ftms_tracker/releases/latest/download/ftms-tracker-unsigned.ipa)
-on your computer and install it on the iPad with **Sideloadly** or **AltStore**
-using your Apple ID. The same 7-day limit applies to free Apple IDs.
-AltStore can refresh the app by itself while your computer is on the same Wi-Fi.
-
-**Option C – no install at all**
-
-Install the free **Bluefy – Web BLE Browser** from the App Store and open the
-web version's URL in it.
+developer account removes that limit (and allows TestFlight).
 
 ## Web version
 
 `.github/workflows/pages.yml` publishes the web app to GitHub Pages on every
-push to `main`. Turn it on once under **Settings → Pages → Build and
-deployment → Source: GitHub Actions**. The app will then be at
-`https://<your-user>.github.io/ftms_tracker/`.
+push to the default branch, once Pages is turned on under **Settings → Pages →
+Build and deployment → Source: GitHub Actions** (then run *Deploy web app to
+GitHub Pages* once from the Actions tab, or push). The app is then at
+`https://maxreiss123.github.io/ftms_tracker/`. While Pages is off, the
+workflow just skips.
 
 Web Bluetooth works in Chrome/Edge on Android, Windows, macOS, Linux and
 ChromeOS, but not in Safari or Firefox.
 
+## Heart rate
+
+The app connects to anything that sends heart rate over the standard Bluetooth
+heart-rate profile:
+
+- **Huawei watches**: on the watch open **Settings → HR Data Broadcasts**
+  and start it (or start a workout with broadcasting on). Then tap
+  **Heart rate → Connect** in the app and pick the watch. Not every Huawei model
+  has this menu; if yours doesn't, it can't share its heart rate with other apps.
+  Watches that allow only one connection disconnect from the Huawei Health app
+  while broadcasting.
+- **Chest straps** (Polar, Garmin HRM-Dual/Pro, Wahoo, …): put it on, then connect.
+- Garmin, Coros, Suunto and other watches with a "broadcast heart rate" mode.
+
 ## Using it
 
 - **Connect bike**: opens the device list, filtered to fitness devices.
+- **Heart rate → Connect**: pairs a heart-rate sensor (watch or chest strap).
+- **⚙ Settings**: your weight, age and sex (for heart-rate calories and the
+  speed estimate) and where calories come from.
 - **Bike not listed? Show all devices**: for bikes that don't advertise their
   fitness service; pick the bike by name.
 - **Reset**: sets time, distance and calories back to zero (stays connected).
@@ -118,8 +149,10 @@ ChromeOS, but not in Safari or Firefox.
 | -------- | ------ |
 | Power    | Bike (FTMS or Cycling Power). |
 | Cadence  | Bike (FTMS), or from crank revolutions (Cycling Power / Speed & Cadence). |
-| Speed    | Bike if it reports a real speed. Otherwise estimated from power for a flat road: 85 kg rider + bike, CdA 0.32 m², Crr 0.005. |
-| Calories | Bike's energy counter if it counts. Otherwise mechanical work ÷ 24 % muscle efficiency (≈ 1 kcal per kJ). |
+| Speed    | Bike if it reports a real speed. Otherwise estimated from power for a flat road: your weight + 10 kg bike, CdA 0.32 m², Crr 0.005. |
+| Calories | *Automatic* (default): from heart rate while a heart rate is available (Keytel et al. 2005 formula, using weight, age and sex; similar to sports watches), otherwise from power: mechanical work ÷ 24 % muscle efficiency (≈ 1 kcal per kJ). The bike console's own counter is used only if you choose it in Settings: some bikes report the mechanical work there, which is only about a quarter of what you burn. |
+| Work     | Power × time, in kJ. Roughly equal to the kcal you burn on a bike. |
+| Heart rate | Heart-rate sensor if connected, otherwise the bike's (if it has a receiver). |
 | Distance | Bike's distance counter if it counts, otherwise speed × time. |
 | Time     | Counts only while you pedal. |
 
@@ -141,9 +174,12 @@ After changing web code, run `npx cap sync` before building the native apps.
 
 ```
 src/
-  ble/parsers.ts   FTMS Indoor Bike Data, Cycling Power and CSC packet parsers
-  ble/bike.ts      Scanning, connecting, notifications, auto-reconnect
+  ble/parsers.ts   FTMS Indoor Bike Data, Cycling Power, CSC and Heart Rate parsers
+  ble/link.ts      Scanning, connecting, auto-reconnect (shared)
+  ble/bike.ts      Bike profiles (FTMS, Cycling Power, Speed & Cadence)
+  ble/heartrate.ts Heart-rate sensor profile
   metrics.ts       Merges samples; time, calories, distance, speed estimate
+  settings.ts      Weight, age, sex and calorie source (saved on the device)
   demo.ts          Simulated bike for the demo mode
   main.ts          UI
 tests/             Vitest unit tests

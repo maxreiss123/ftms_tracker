@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { WorkoutSession, caloriesFromWork, estimateSpeedKmh } from '../src/metrics';
+import {
+  DEFAULT_PROFILE,
+  WorkoutSession,
+  caloriesFromWork,
+  estimateSpeedKmh,
+  heartRateKcalPerMin,
+} from '../src/metrics';
 
 /** Feeds `seconds` of 1 Hz samples starting at `start` ms; returns the end time. */
 function ride(
@@ -61,7 +67,7 @@ describe('WorkoutSession', () => {
     expect(m.speedEstimated).toBe(false);
     expect(m.avgPowerW).toBeCloseTo(200);
     expect(m.caloriesKcal).toBeCloseTo(caloriesFromWork(200 * 60));
-    expect(m.caloriesFromBike).toBe(false);
+    expect(m.caloriesSource).toBe('power');
     expect(m.distanceKm).toBeCloseTo(0.5); // 30 km/h for 1 minute
   });
 
@@ -94,16 +100,34 @@ describe('WorkoutSession', () => {
     expect(later.movingTimeS).toBeCloseTo(m.movingTimeS, 0);
   });
 
-  it('uses the bike calorie counter once it is counting, ignoring earlier totals', () => {
+  it('ignores the bike calorie counter by default and uses power', () => {
+    // A bike counting mechanical work in kcal: about a quarter of the real burn.
     const s = new WorkoutSession();
+    ride(s, 0, 60, (i) => ({ powerW: 200, totalEnergyKcal: 500 + Math.floor((200 * i) / 4184) }));
+    const m = s.snapshot(60_000);
+    expect(m.caloriesSource).toBe('power');
+    expect(m.caloriesKcal).toBeCloseTo(caloriesFromWork(200 * 60));
+    expect(m.workKj).toBeCloseTo(12);
+  });
+
+  it('uses the bike calorie counter when asked to, ignoring earlier totals', () => {
+    const s = new WorkoutSession({ calories: 'bike' });
     ride(s, 0, 10, (i) => ({ powerW: 200, totalEnergyKcal: 500 + Math.floor(i / 2) }));
     const m = s.snapshot(10_000);
-    expect(m.caloriesFromBike).toBe(true);
+    expect(m.caloriesSource).toBe('bike');
     expect(m.caloriesKcal).toBe(5);
   });
 
-  it('survives the bike resetting its own counters', () => {
+  it('falls back to the bike counter only when there is no power at all', () => {
     const s = new WorkoutSession();
+    ride(s, 0, 10, (i) => ({ cadenceRpm: 80, totalEnergyKcal: 20 + i }));
+    const m = s.snapshot(10_000);
+    expect(m.caloriesSource).toBe('bike');
+    expect(m.caloriesKcal).toBe(10);
+  });
+
+  it('survives the bike resetting its own counters', () => {
+    const s = new WorkoutSession({ calories: 'bike' });
     s.ingest({ totalEnergyKcal: 40, totalDistanceM: 3000, powerW: 100 }, 0);
     s.ingest({ totalEnergyKcal: 42, totalDistanceM: 3100, powerW: 100 }, 1000);
     s.ingest({ totalEnergyKcal: 0, totalDistanceM: 0, powerW: 100 }, 2000); // console reset
@@ -114,7 +138,7 @@ describe('WorkoutSession', () => {
   });
 
   it('reset zeroes totals but keeps live values', () => {
-    const s = new WorkoutSession();
+    const s = new WorkoutSession({ calories: 'bike' });
     const t = ride(s, 0, 20, (i) => ({ powerW: 220, cadenceRpm: 92, totalEnergyKcal: i }));
     s.reset(t);
     const m = s.snapshot(t);
@@ -132,5 +156,62 @@ describe('WorkoutSession', () => {
     s.ingest({ powerW: 200, cadenceRpm: 90 }, 0);
     s.ingest({ powerW: 200, cadenceRpm: 90 }, 60_000);
     expect(s.snapshot(60_000).movingTimeS).toBeLessThanOrEqual(2);
+  });
+
+  it('counts heart-rate calories while pedalling and labels them', () => {
+    const s = new WorkoutSession({ profile: DEFAULT_PROFILE });
+    for (let i = 0; i <= 120; i++) {
+      s.ingestHeartRate(150, i * 1000);
+      s.ingest({ powerW: 200, cadenceRpm: 90 }, i * 1000);
+    }
+    const m = s.snapshot(120_000);
+    expect(m.caloriesSource).toBe('heart-rate');
+    expect(m.heartRateBpm).toBe(150);
+    expect(m.heartRateSource).toBe('sensor');
+    expect(m.caloriesKcal).toBeCloseTo(heartRateKcalPerMin(150, DEFAULT_PROFILE) * 2, 1);
+  });
+
+  it('uses power for the stretches without heart rate', () => {
+    const s = new WorkoutSession();
+    // 60 s without heart rate, then 60 s with it.
+    ride(s, 0, 60, { powerW: 200, cadenceRpm: 90 });
+    for (let i = 61; i <= 120; i++) {
+      s.ingestHeartRate(140, i * 1000);
+      s.ingest({ powerW: 200, cadenceRpm: 90 }, i * 1000);
+    }
+    const m = s.snapshot(120_000);
+    const expected = caloriesFromWork(200 * 61) + heartRateKcalPerMin(140, DEFAULT_PROFILE) * (59 / 60);
+    expect(m.caloriesKcal).toBeCloseTo(expected, 0);
+  });
+
+  it('can be told to ignore heart rate for calories', () => {
+    const s = new WorkoutSession({ calories: 'power' });
+    for (let i = 0; i <= 60; i++) {
+      s.ingestHeartRate(170, i * 1000);
+      s.ingest({ powerW: 100, cadenceRpm: 70 }, i * 1000);
+    }
+    expect(s.snapshot(60_000).caloriesSource).toBe('power');
+  });
+
+  it('prefers a heart-rate sensor over the bike, and drops stale heart rate', () => {
+    const s = new WorkoutSession();
+    s.ingest({ powerW: 100, heartRateBpm: 120 }, 0);
+    expect(s.snapshot(0)).toMatchObject({ heartRateBpm: 120, heartRateSource: 'bike' });
+    s.ingestHeartRate(131, 500);
+    expect(s.snapshot(500)).toMatchObject({ heartRateBpm: 131, heartRateSource: 'sensor' });
+    expect(s.snapshot(10_000).heartRateBpm).toBeNull();
+  });
+});
+
+describe('heartRateKcalPerMin (Keytel 2005)', () => {
+  it('matches the published equations', () => {
+    // male, 75 kg, 40 y, 150 bpm: (-55.0969 + 0.6309*150 + 0.1988*75 + 0.2017*40) / 4.184
+    expect(heartRateKcalPerMin(150, { weightKg: 75, ageYears: 40, sex: 'male' })).toBeCloseTo(14.94, 2);
+    // female, 60 kg, 30 y, 150 bpm: (-20.4022 + 0.4472*150 - 0.1263*60 + 0.074*30) / 4.184
+    expect(heartRateKcalPerMin(150, { weightKg: 60, ageYears: 30, sex: 'female' })).toBeCloseTo(9.876, 2);
+  });
+
+  it('never goes negative at very low heart rates', () => {
+    expect(heartRateKcalPerMin(40, { weightKg: 50, ageYears: 20, sex: 'male' })).toBe(0);
   });
 });

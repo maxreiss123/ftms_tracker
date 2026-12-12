@@ -1,7 +1,7 @@
 {
   "name": "ftms-tracker",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Live power, cadence, speed and calories from a Bluetooth (FTMS) indoor bike.",
   "type": "module",
   "scripts": {

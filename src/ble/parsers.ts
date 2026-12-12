@@ -217,3 +217,17 @@ export class WheelSpeed {
     this.kmh = 0;
   }
 }
+
+/**
+ * Heart Rate Measurement (0x2A37): flags (u8), then the heart rate as u8 or,
+ * when flag bit 0 is set, u16. Returns undefined for an empty packet.
+ */
+export function parseHeartRate(view: DataView): number | undefined {
+  try {
+    const r = new Reader(view);
+    const flags = r.u8();
+    return bit(flags, 0) ? r.u16() : r.u8();
+  } catch {
+    return undefined;
+  }
+}

@@ -1,6 +1,19 @@
 import type { BikeSample } from './ble/parsers';
 
-/** What the UI shows. `null` means "no data from the bike (yet)". */
+/** Where the calorie number comes from. */
+export type CalorieSource = 'heart-rate' | 'power' | 'bike';
+/** What the user asked for; `auto` picks the best available source. */
+export type CaloriePreference = 'auto' | CalorieSource;
+
+export interface Profile {
+  weightKg: number;
+  ageYears: number;
+  sex: 'male' | 'female';
+}
+
+export const DEFAULT_PROFILE: Profile = { weightKg: 75, ageYears: 40, sex: 'male' };
+
+/** What the UI shows. `null` means "no data (yet)". */
 export interface Metrics {
   powerW: number | null;
   cadenceRpm: number | null;
@@ -8,13 +21,17 @@ export interface Metrics {
   /** True when speed is calculated from power because the bike sends none. */
   speedEstimated: boolean;
   caloriesKcal: number;
-  /** True when calories come from the bike's own counter. */
-  caloriesFromBike: boolean;
+  /** The source actually used for `caloriesKcal` (null before any data). */
+  caloriesSource: CalorieSource | null;
+  /** Mechanical work at the pedals, kJ. */
+  workKj: number;
   distanceKm: number;
   /** Time spent pedalling; pauses automatically when you stop. */
   movingTimeS: number;
   avgPowerW: number | null;
   heartRateBpm: number | null;
+  /** Where the heart rate comes from. */
+  heartRateSource: 'sensor' | 'bike' | null;
 }
 
 /** Physics used to turn watts into a road-equivalent speed on flat ground. */
@@ -30,8 +47,10 @@ export interface SpeedModel {
   drivetrainEfficiency: number;
 }
 
+const BIKE_MASS_KG = 10;
+
 export const DEFAULT_SPEED_MODEL: SpeedModel = {
-  totalMassKg: 85,
+  totalMassKg: DEFAULT_PROFILE.weightKg + BIKE_MASS_KG,
   cda: 0.32,
   crr: 0.005,
   airDensity: 1.225,
@@ -46,8 +65,10 @@ export const DEFAULT_SPEED_MODEL: SpeedModel = {
 export const GROSS_EFFICIENCY = 0.24;
 const JOULES_PER_KCAL = 4184;
 
-/** Live values older than this are treated as "stopped". */
+/** Live bike values older than this are treated as "stopped". */
 export const STALE_MS = 3000;
+/** Heart rate older than this is not used. */
+const HR_STALE_MS = 5000;
 /** Longest gap that is integrated in one step (guards against app suspension). */
 const MAX_STEP_MS = 2000;
 
@@ -65,8 +86,23 @@ export function estimateSpeedKmh(powerW: number, model: SpeedModel = DEFAULT_SPE
   return v * 3.6;
 }
 
+/** Food energy burned for a given amount of mechanical work. */
 export function caloriesFromWork(workJ: number): number {
   return workJ / GROSS_EFFICIENCY / JOULES_PER_KCAL;
+}
+
+/**
+ * Energy expenditure from heart rate during exercise, kcal per minute.
+ * Keytel et al. (2005), J Sports Sci 23(3):289-297, the kind of estimate
+ * sports watches use. Only meaningful while exercising.
+ */
+export function heartRateKcalPerMin(heartRate: number, profile: Profile): number {
+  const { weightKg: w, ageYears: a } = profile;
+  const kjPerMin =
+    profile.sex === 'female'
+      ? -20.4022 + 0.4472 * heartRate - 0.1263 * w + 0.074 * a
+      : -55.0969 + 0.6309 * heartRate + 0.1988 * w + 0.2017 * a;
+  return Math.max(0, kjPerMin / 4.184);
 }
 
 /**
@@ -93,25 +129,47 @@ class CounterDelta {
   }
 }
 
-/** Merges bike samples and integrates time, work, calories and distance. */
+/** Merges bike and heart-rate samples and integrates time, work, calories and distance. */
 export class WorkoutSession {
   private power: number | null = null;
   private cadence: number | null = null;
   private reportedSpeed: number | null = null;
   private speedEverNonZero = false;
-  private heartRate: number | null = null;
+  private bikeHeartRate: number | null = null;
+  private bikeHeartRateAt = -Infinity;
+  private sensorHeartRate: number | null = null;
+  private sensorHeartRateAt = -Infinity;
   private lastSampleAt = -Infinity;
   private lastStepAt: number | null = null;
 
   private workJ = 0;
   private movingMs = 0;
   private integratedDistanceM = 0;
+  /** Heart-rate calories; steps without a heart rate fall back to power. */
+  private heartRateKcal = 0;
+  private heartRateUsed = false;
   private readonly bikeEnergy = new CounterDelta();
   private readonly bikeDistance = new CounterDelta();
 
-  constructor(private readonly speedModel: SpeedModel = DEFAULT_SPEED_MODEL) {}
+  private profile: Profile = DEFAULT_PROFILE;
+  private speedModel: SpeedModel = DEFAULT_SPEED_MODEL;
+  private caloriePreference: CaloriePreference = 'auto';
 
-  /** Feed one (possibly partial) sample; missing fields keep their last value. */
+  constructor(options?: { profile?: Profile; calories?: CaloriePreference }) {
+    if (options?.profile) this.setProfile(options.profile);
+    if (options?.calories) this.caloriePreference = options.calories;
+  }
+
+  setProfile(profile: Profile): void {
+    this.profile = profile;
+    this.speedModel = { ...DEFAULT_SPEED_MODEL, totalMassKg: profile.weightKg + BIKE_MASS_KG };
+  }
+
+  setCaloriePreference(preference: CaloriePreference): void {
+    this.caloriePreference = preference;
+  }
+
+  /** Feed one (possibly partial) bike sample; missing fields keep their last value. */
   ingest(sample: BikeSample, now: number): void {
     this.advance(now);
     if (sample.powerW !== undefined) this.power = Math.max(0, sample.powerW);
@@ -120,28 +178,42 @@ export class WorkoutSession {
       this.reportedSpeed = sample.speedKmh;
       if (sample.speedKmh > 0) this.speedEverNonZero = true;
     }
-    if (sample.heartRateBpm !== undefined) this.heartRate = sample.heartRateBpm;
+    if (sample.heartRateBpm !== undefined) {
+      this.bikeHeartRate = sample.heartRateBpm;
+      this.bikeHeartRateAt = now;
+    }
     if (sample.totalEnergyKcal !== undefined) this.bikeEnergy.push(sample.totalEnergyKcal);
     if (sample.totalDistanceM !== undefined) this.bikeDistance.push(sample.totalDistanceM);
     this.lastSampleAt = now;
   }
 
+  /** Heart rate from a separate sensor (watch, chest strap). Wins over the bike's. */
+  ingestHeartRate(bpm: number, now: number): void {
+    this.advance(now);
+    this.sensorHeartRate = bpm > 0 ? bpm : null;
+    this.sensorHeartRateAt = now;
+  }
+
   snapshot(now: number): Metrics {
     this.advance(now);
     const live = this.liveValues(now);
+    const hr = this.currentHeartRate(now);
     const movingTimeS = this.movingMs / 1000;
+    const calories = this.pickCalories();
     return {
       powerW: live.power,
       cadenceRpm: live.cadence,
       speedKmh: live.speed,
       speedEstimated: live.speedEstimated,
-      caloriesKcal: this.bikeEnergy.reporting ? this.bikeEnergy.total : caloriesFromWork(this.workJ),
-      caloriesFromBike: this.bikeEnergy.reporting,
+      caloriesKcal: calories.kcal,
+      caloriesSource: calories.source,
+      workKj: this.workJ / 1000,
       distanceKm:
         (this.bikeDistance.reporting ? this.bikeDistance.total : this.integratedDistanceM) / 1000,
       movingTimeS,
       avgPowerW: this.power === null || movingTimeS < 1 ? null : this.workJ / movingTimeS,
-      heartRateBpm: live.fresh ? this.heartRate : null,
+      heartRateBpm: hr?.bpm ?? null,
+      heartRateSource: hr?.source ?? null,
     };
   }
 
@@ -150,18 +222,56 @@ export class WorkoutSession {
     this.workJ = 0;
     this.movingMs = 0;
     this.integratedDistanceM = 0;
+    this.heartRateKcal = 0;
+    this.heartRateUsed = false;
     this.bikeEnergy.resetTotal();
     this.bikeDistance.resetTotal();
     this.lastStepAt = now;
   }
 
-  /** Forget the live values, e.g. after the bike disconnects. Totals are kept. */
+  /** Forget the live bike values, e.g. after the bike disconnects. Totals are kept. */
   clearLive(): void {
     this.power = null;
     this.cadence = null;
     this.reportedSpeed = null;
-    this.heartRate = null;
+    this.bikeHeartRate = null;
     this.lastSampleAt = -Infinity;
+  }
+
+  /** Forget the sensor heart rate, e.g. after the watch disconnects. */
+  clearHeartRate(): void {
+    this.sensorHeartRate = null;
+    this.sensorHeartRateAt = -Infinity;
+  }
+
+  private pickCalories(): { kcal: number; source: CalorieSource | null } {
+    const fromPower = { kcal: caloriesFromWork(this.workJ), source: 'power' as const };
+    const hasPower = this.power !== null || this.workJ > 0;
+    switch (this.caloriePreference) {
+      case 'bike':
+        if (this.bikeEnergy.reporting) return { kcal: this.bikeEnergy.total, source: 'bike' };
+        break;
+      case 'power':
+        break;
+      default: // 'auto' and 'heart-rate'
+        if (this.heartRateUsed) return { kcal: this.heartRateKcal, source: 'heart-rate' };
+        // A bike's own counter is only the last resort: some report the
+        // mechanical work in kcal, about a quarter of what the body burns.
+        if (!hasPower && this.bikeEnergy.reporting) {
+          return { kcal: this.bikeEnergy.total, source: 'bike' };
+        }
+    }
+    return hasPower ? fromPower : { kcal: 0, source: null };
+  }
+
+  private currentHeartRate(now: number): { bpm: number; source: 'sensor' | 'bike' } | null {
+    if (this.sensorHeartRate !== null && now - this.sensorHeartRateAt <= HR_STALE_MS) {
+      return { bpm: this.sensorHeartRate, source: 'sensor' };
+    }
+    if (this.bikeHeartRate !== null && now - this.bikeHeartRateAt <= HR_STALE_MS) {
+      return { bpm: this.bikeHeartRate, source: 'bike' };
+    }
+    return null;
   }
 
   private liveValues(now: number) {
@@ -181,7 +291,7 @@ export class WorkoutSession {
         ? estimateSpeedKmh(power, this.speedModel)
         : null;
 
-    return { fresh, power, cadence, speed, speedEstimated };
+    return { power, cadence, speed, speedEstimated };
   }
 
   private advance(now: number): void {
@@ -198,8 +308,17 @@ export class WorkoutSession {
     if (!moving) return;
 
     const dt = dtMs / 1000;
+    const stepWorkJ = (power ?? 0) * dt;
     this.movingMs += dtMs;
-    this.workJ += (power ?? 0) * dt;
+    this.workJ += stepWorkJ;
     this.integratedDistanceM += ((speed ?? 0) / 3.6) * dt;
+
+    const hr = this.currentHeartRate(now);
+    if (hr) {
+      this.heartRateKcal += heartRateKcalPerMin(hr.bpm, this.profile) * (dt / 60);
+      this.heartRateUsed = true;
+    } else {
+      this.heartRateKcal += caloriesFromWork(stepWorkJ);
+    }
   }
 }

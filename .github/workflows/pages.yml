@@ -1,9 +1,10 @@
 name: Deploy web app to GitHub Pages
 
-# Needs Settings → Pages → Source: "GitHub Actions" once.
+# Publishes the web version (usable on iPad in the Bluefy browser) from the
+# default branch. Turn on once: Settings → Pages → Source: "GitHub Actions".
+# While Pages is off, this workflow skips without failing.
 on:
   push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +17,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check:
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages is off for this repository; skipping. Turn it on under Settings → Pages → Source: GitHub Actions."
+          fi
+
   deploy:
+    needs: check
+    if: needs.check.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

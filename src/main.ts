@@ -1,17 +1,18 @@
 import './styles.css';
 import { Capacitor } from '@capacitor/core';
 import { KeepAwake } from '@capacitor-community/keep-awake';
+import { createBikeLink } from './ble/bike';
+import { createHeartRateLink } from './ble/heartrate';
 import {
-  BikeConnection,
   BluetoothOffError,
   UserCancelledError,
   bluetoothAvailable,
   type ConnectionState,
-  type DataSource,
-} from './ble/bike';
+} from './ble/link';
 import type { BikeSample } from './ble/parsers';
 import { DemoBike } from './demo';
-import { WorkoutSession, type Metrics } from './metrics';
+import { WorkoutSession, type CaloriePreference, type CalorieSource, type Metrics } from './metrics';
+import { loadSettings, saveSettings, type Settings } from './settings';
 
 function $<T extends HTMLElement = HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -24,6 +25,7 @@ const ui = {
   statusText: $('status-text'),
   connect: $<HTMLButtonElement>('connect'),
   reset: $<HTMLButtonElement>('reset'),
+  settings: $<HTMLButtonElement>('settings'),
   showAll: $<HTMLButtonElement>('show-all'),
   demo: $<HTMLButtonElement>('demo'),
   notice: $('notice'),
@@ -36,15 +38,22 @@ const ui = {
   speedSub: $('speed-sub'),
   calories: $('calories'),
   caloriesSub: $('calories-sub'),
+  hr: $('hr'),
+  hrSub: $('hr-sub'),
+  hrConnect: $<HTMLButtonElement>('hr-connect'),
   time: $('time'),
   distance: $('distance'),
   avgPower: $('avg-power'),
-  hrWrap: $('hr-wrap'),
-  hr: $('hr'),
+  work: $('work'),
+  dialog: $<HTMLDialogElement>('settings-dialog'),
+  form: $<HTMLFormElement>('settings-form'),
+  settingsCancel: $<HTMLButtonElement>('settings-cancel'),
 };
 
-const session = new WorkoutSession();
-let state: ConnectionState | 'demo' = 'disconnected';
+let settings: Settings = loadSettings();
+const session = new WorkoutSession({ profile: settings, calories: settings.calories });
+let bikeState: ConnectionState | 'demo' = 'disconnected';
+let hrState: ConnectionState = 'disconnected';
 let maxPower = 0;
 
 const onSample = (sample: BikeSample) => {
@@ -52,9 +61,15 @@ const onSample = (sample: BikeSample) => {
   if (sample.powerW !== undefined) maxPower = Math.max(maxPower, sample.powerW);
 };
 
-const bike = new BikeConnection({
+const bike = createBikeLink({
   onSample,
-  onState: (next, detail) => setState(next, detail),
+  onState: (next, detail) => setBikeState(next, detail),
+  onError: (message) => showNotice(message),
+});
+
+const heartRate = createHeartRateLink({
+  onHeartRate: (bpm) => session.ingestHeartRate(bpm, Date.now()),
+  onState: (next) => setHrState(next),
   onError: (message) => showNotice(message),
 });
 
@@ -63,9 +78,15 @@ const demo = new DemoBike(onSample);
 // ---------- rendering ----------
 
 const dash = '–';
-const NBSP = '\u00a0'; // keeps empty captions from collapsing
+const NBSP = ' '; // keeps empty captions from collapsing
 const fmtInt = (v: number | null) => (v === null ? dash : String(Math.round(v)));
 const fmtSpeed = (v: number | null) => (v === null ? dash : v.toFixed(1));
+
+const CALORIE_LABEL: Record<CalorieSource, string> = {
+  'heart-rate': 'from heart rate',
+  power: 'from power',
+  bike: 'from bike console',
+};
 
 function fmtDuration(totalSeconds: number): string {
   const s = Math.floor(totalSeconds);
@@ -87,21 +108,44 @@ function render(m: Metrics): void {
   setText(ui.speedSub, m.speedKmh !== null && m.speedEstimated ? 'estimated from power' : NBSP);
   const kcal = Math.floor(m.caloriesKcal);
   setText(ui.calories, String(kcal));
-  setText(ui.caloriesSub, kcal > 0 ? (m.caloriesFromBike ? 'from bike' : 'from power') : NBSP);
+  setText(ui.caloriesSub, kcal > 0 && m.caloriesSource ? CALORIE_LABEL[m.caloriesSource] : NBSP);
+  setText(ui.hr, fmtInt(m.heartRateBpm));
+  renderHeartRateCaption(m);
   setText(ui.time, fmtDuration(m.movingTimeS));
   setText(ui.distance, m.distanceKm.toFixed(2));
   setText(ui.avgPower, fmtInt(m.avgPowerW));
-  ui.hrWrap.hidden = m.heartRateBpm === null;
-  if (m.heartRateBpm !== null) setText(ui.hr, String(m.heartRateBpm));
+  setText(ui.work, String(Math.round(m.workKj)));
+}
+
+function renderHeartRateCaption(m: Metrics): void {
+  const name = heartRate.deviceName || 'sensor';
+  let caption = '';
+  let button: string | null = 'Connect';
+  let quiet = false;
+  if (hrState === 'connected') {
+    caption = name;
+    button = '✕';
+    quiet = true;
+  } else if (hrState === 'connecting' || hrState === 'reconnecting') {
+    caption = hrState === 'connecting' ? 'Connecting…' : 'Reconnecting…';
+    button = null;
+  } else if (m.heartRateSource === 'bike') {
+    caption = bikeState === 'demo' ? 'demo' : 'via bike';
+  }
+  setText(ui.hrSub, caption);
+  ui.hrConnect.hidden = button === null;
+  if (button !== null) setText(ui.hrConnect, button);
+  ui.hrConnect.classList.toggle('quiet', quiet);
+  ui.hrConnect.setAttribute('aria-label', quiet ? `Disconnect ${name}` : 'Connect heart rate sensor');
 }
 
 setInterval(() => render(session.snapshot(Date.now())), 250);
 render(session.snapshot(Date.now()));
 
-// ---------- connection state ----------
+// ---------- bike connection ----------
 
-function setState(next: ConnectionState | 'demo', detail?: { name?: string; sources?: DataSource[] }): void {
-  state = next;
+function setBikeState(next: ConnectionState | 'demo', detail?: { name?: string; sources?: string[] }): void {
+  bikeState = next;
   ui.status.dataset.state = next;
   const name = detail?.name || bike.deviceName || 'bike';
   const text: Record<typeof next, string> = {
@@ -122,15 +166,13 @@ function setState(next: ConnectionState | 'demo', detail?: { name?: string; sour
   ui.demo.textContent = next === 'demo' ? 'Stop demo' : 'Try demo';
   ui.demo.disabled = busy || live;
 
-  if (next === 'disconnected') {
-    session.clearLive();
-    render(session.snapshot(Date.now()));
-  }
+  if (next === 'disconnected') session.clearLive();
   if (next === 'connected') hideNotice();
+  render(session.snapshot(Date.now()));
   void setAwake(live || next === 'demo');
 }
 
-async function connect(showAll: boolean): Promise<void> {
+async function connectBike(showAll: boolean): Promise<void> {
   hideNotice();
   if (!bluetoothAvailable()) {
     showNotice(noBluetoothMessage());
@@ -141,21 +183,21 @@ async function connect(showAll: boolean): Promise<void> {
     await bike.pickAndConnect(showAll);
   } catch (err) {
     if (err instanceof UserCancelledError) return;
-    showNotice(friendlyError(err));
+    showNotice(friendlyError(err, 'bike'));
   }
 }
 
 function stopDemo(): void {
   demo.stop();
-  setState('disconnected');
+  setBikeState('disconnected');
 }
 
 ui.connect.addEventListener('click', () => {
-  if (state === 'connected' || state === 'reconnecting') void bike.disconnect();
-  else void connect(false);
+  if (bikeState === 'connected' || bikeState === 'reconnecting') void bike.disconnect();
+  else void connectBike(false);
 });
 
-ui.showAll.addEventListener('click', () => void connect(true));
+ui.showAll.addEventListener('click', () => void connectBike(true));
 
 ui.demo.addEventListener('click', () => {
   if (demo.running) {
@@ -164,7 +206,7 @@ ui.demo.addEventListener('click', () => {
   }
   hideNotice();
   demo.start();
-  setState('demo');
+  setBikeState('demo');
 });
 
 ui.reset.addEventListener('click', () => {
@@ -173,6 +215,71 @@ ui.reset.addEventListener('click', () => {
   if (hasData && !window.confirm('Reset time, distance and calories to zero?')) return;
   session.reset(Date.now());
   maxPower = 0;
+  render(session.snapshot(Date.now()));
+});
+
+// ---------- heart rate connection ----------
+
+function setHrState(next: ConnectionState): void {
+  hrState = next;
+  if (next === 'disconnected') session.clearHeartRate();
+  if (next === 'connected') {
+    hideNotice();
+    if (!settings.saved && settings.calories !== 'power' && settings.calories !== 'bike') {
+      showNotice('Heart-rate calories depend on your weight, age and sex. Set them in Settings (⚙).');
+    }
+  }
+  render(session.snapshot(Date.now()));
+}
+
+ui.hrConnect.addEventListener('click', async () => {
+  if (hrState === 'connected') {
+    void heartRate.disconnect();
+    return;
+  }
+  hideNotice();
+  if (!bluetoothAvailable()) {
+    showNotice(noBluetoothMessage());
+    return;
+  }
+  try {
+    await heartRate.pickAndConnect();
+  } catch (err) {
+    if (err instanceof UserCancelledError) return;
+    showNotice(friendlyError(err, 'heart-rate'));
+  }
+});
+
+// ---------- settings ----------
+
+function openSettings(): void {
+  const f = ui.form.elements;
+  (f.namedItem('weightKg') as HTMLInputElement).value = String(settings.weightKg);
+  (f.namedItem('ageYears') as HTMLInputElement).value = String(settings.ageYears);
+  for (const radio of ui.form.querySelectorAll<HTMLInputElement>('input[name="sex"]')) {
+    radio.checked = radio.value === settings.sex;
+  }
+  (f.namedItem('calories') as HTMLSelectElement).value = settings.calories;
+  ui.dialog.showModal();
+}
+
+ui.settings.addEventListener('click', openSettings);
+ui.settingsCancel.addEventListener('click', () => ui.dialog.close());
+
+ui.form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const data = new FormData(ui.form);
+  settings = {
+    weightKg: Number(data.get('weightKg')),
+    ageYears: Number(data.get('ageYears')),
+    sex: data.get('sex') === 'female' ? 'female' : 'male',
+    calories: (data.get('calories') as CaloriePreference) || 'auto',
+    saved: true,
+  };
+  saveSettings(settings);
+  session.setProfile(settings);
+  session.setCaloriePreference(settings.calories);
+  ui.dialog.close();
   render(session.snapshot(Date.now()));
 });
 
@@ -198,20 +305,23 @@ function isAppleMobile(): boolean {
 function noBluetoothMessage(): string {
   if (Capacitor.isNativePlatform()) return 'This device does not support Bluetooth LE.';
   return isAppleMobile()
-    ? 'Safari on iPad/iPhone cannot use Bluetooth. Install the FTMS Tracker app, or open this page in the free "Bluefy" browser from the App Store.'
+    ? 'Safari on iPad/iPhone cannot use Bluetooth. Open this page in the free "Bluefy" browser from the App Store, or install the FTMS Tracker app.'
     : 'This browser cannot use Bluetooth. Please use Chrome or Edge, or install the FTMS Tracker app.';
 }
 
 const BLUETOOTH_OFF = 'Bluetooth is turned off. Turn it on and try again.';
 
-function friendlyError(err: unknown): string {
+function friendlyError(err: unknown, what: 'bike' | 'heart-rate'): string {
   if (err instanceof BluetoothOffError) return BLUETOOTH_OFF;
   const message = err instanceof Error ? err.message : String(err);
   if (/disabled|powered off|not enabled|radio/i.test(message)) return BLUETOOTH_OFF;
   if (/permission|denied|unauthori[sz]ed/i.test(message))
     return 'Bluetooth permission was denied. Allow Bluetooth (Nearby devices) for this app in your device settings.';
-  if (/no device found/i.test(message))
-    return 'No bike found. Pedal a few strokes to wake the console, close other apps connected to the bike (Zwift, Matrix app…), then try again.';
+  if (/no device found/i.test(message)) {
+    return what === 'bike'
+      ? 'No bike found. Pedal a few strokes to wake the console, close other apps connected to the bike (Zwift, Matrix app…), then try again.'
+      : 'No heart rate sensor found. On a Huawei watch, open Settings → HR Data Broadcasts first. A chest strap switches on when you wear it.';
+  }
   if (/unsupported|not available|not supported/i.test(message)) return noBluetoothMessage();
   return `Could not connect: ${message}`;
 }
