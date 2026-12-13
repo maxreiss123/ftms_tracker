@@ -190,6 +190,15 @@ button:disabled {
   flex: 1;
 }
 
+.notice {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+button.notice-action {
+  flex: none;
+}
+
 .notice-close {
   background: none;
   padding: 0 4px;

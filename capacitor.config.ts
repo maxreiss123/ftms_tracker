@@ -8,10 +8,11 @@ const config: CapacitorConfig = {
   plugins: {
     BluetoothLe: {
       displayStrings: {
-        scanning: 'Looking for your bike…',
+        // Defaults only: each scan sets its own texts (see src/ble/*.ts).
+        scanning: 'Searching…',
         cancel: 'Cancel',
-        availableDevices: 'Bikes nearby',
-        noDeviceFound: 'No bike found. Start pedalling to wake it up.',
+        availableDevices: 'Devices nearby',
+        noDeviceFound: 'No device found',
       },
     },
   },

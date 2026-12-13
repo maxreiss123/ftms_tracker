@@ -15,6 +15,11 @@ export function createHeartRateLink(events: LinkEvents & { onHeartRate(bpm: numb
     {
       services: [HEART_RATE_SERVICE],
       optionalServices: [HEART_RATE_SERVICE],
+      picker: {
+        scanning: 'Looking for your heart rate sensor…',
+        availableDevices: 'Heart rate sensors nearby',
+        noDeviceFound: 'No sensor found. On the watch, start Settings → HR Data Broadcasts.',
+      },
       unsupportedMessage: 'This device does not send heart rate (no Bluetooth Heart Rate service).',
       lostMessage: 'Lost the connection to the heart rate sensor. Tap Connect to try again.',
 

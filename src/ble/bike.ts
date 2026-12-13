@@ -37,6 +37,11 @@ export function createBikeLink(events: LinkEvents & { onSample(sample: BikeSampl
     {
       services: BIKE_SERVICES,
       optionalServices: BIKE_SERVICES,
+      picker: {
+        scanning: 'Looking for your bike…',
+        availableDevices: 'Bikes nearby',
+        noDeviceFound: 'No bike found. Pedal a few strokes to wake it up.',
+      },
       unsupportedMessage:
         'This device does not send bike data (no FTMS, Cycling Power or Speed & Cadence service).',
       lostMessage: 'Lost the connection to the bike. Tap Connect to try again.',

@@ -129,6 +129,9 @@ heart-rate profile:
   has this menu; if yours doesn't, it can't share its heart rate with other apps.
   Watches that allow only one connection disconnect from the Huawei Health app
   while broadcasting.
+  If the watch is not in the list, tap **Show all devices** in the message
+  that appears and pick the watch by name: some watches don't announce
+  themselves as heart-rate sensors while scanning.
 - **Chest straps** (Polar, Garmin HRM-Dual/Pro, Wahoo, …): put it on, then connect.
 - Garmin, Coros, Suunto and other watches with a "broadcast heart rate" mode.
 

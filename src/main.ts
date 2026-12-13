@@ -30,6 +30,7 @@ const ui = {
   demo: $<HTMLButtonElement>('demo'),
   notice: $('notice'),
   noticeText: $('notice-text'),
+  noticeAction: $<HTMLButtonElement>('notice-action'),
   noticeClose: $<HTMLButtonElement>('notice-close'),
   power: $('power'),
   powerSub: $('power-sub'),
@@ -232,22 +233,33 @@ function setHrState(next: ConnectionState): void {
   render(session.snapshot(Date.now()));
 }
 
-ui.hrConnect.addEventListener('click', async () => {
-  if (hrState === 'connected') {
-    void heartRate.disconnect();
-    return;
-  }
+async function connectHeartRate(showAll: boolean): Promise<void> {
   hideNotice();
   if (!bluetoothAvailable()) {
     showNotice(noBluetoothMessage());
     return;
   }
   try {
-    await heartRate.pickAndConnect();
+    await heartRate.pickAndConnect(showAll);
   } catch (err) {
+    const notFound = err instanceof UserCancelledError || /no device found/i.test(String(err));
+    if (notFound && !showAll) {
+      // Some watches don't announce the heart-rate service while scanning.
+      showNotice(
+        'Watch not in the list? First start Settings → HR Data Broadcasts on the watch. ' +
+          'If it still does not appear, list every Bluetooth device and pick the watch by name.',
+        { label: 'Show all devices', run: () => void connectHeartRate(true) },
+      );
+      return;
+    }
     if (err instanceof UserCancelledError) return;
     showNotice(friendlyError(err, 'heart-rate'));
   }
+}
+
+ui.hrConnect.addEventListener('click', () => {
+  if (hrState === 'connected') void heartRate.disconnect();
+  else void connectHeartRate(false);
 });
 
 // ---------- settings ----------
@@ -285,10 +297,21 @@ ui.form.addEventListener('submit', (event) => {
 
 // ---------- notices & errors ----------
 
-function showNotice(message: string): void {
+let noticeActionHandler: (() => void) | null = null;
+
+function showNotice(message: string, action?: { label: string; run: () => void }): void {
   ui.noticeText.textContent = message;
+  noticeActionHandler = action?.run ?? null;
+  ui.noticeAction.hidden = !action;
+  if (action) ui.noticeAction.textContent = action.label;
   ui.notice.hidden = false;
 }
+
+ui.noticeAction.addEventListener('click', () => {
+  const run = noticeActionHandler;
+  hideNotice();
+  run?.();
+});
 
 function hideNotice(): void {
   ui.notice.hidden = true;

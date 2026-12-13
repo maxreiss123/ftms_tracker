@@ -19,8 +19,16 @@ export interface LinkEvents {
   onError(message: string): void;
 }
 
+/** Texts of the native device picker (Android/iOS); the browser uses its own. */
+export interface PickerTexts {
+  scanning: string;
+  availableDevices: string;
+  noDeviceFound: string;
+}
+
 /** What a kind of device (bike, heart-rate sensor) needs from the link. */
 export interface LinkProfile {
+  picker: PickerTexts;
   /** Services the device picker filters on (any of them). */
   services: string[];
   /** Services we may read; Web Bluetooth only exposes the ones listed here. */
@@ -91,6 +99,12 @@ export class BleLink {
    */
   async pickAndConnect(showAll = false): Promise<void> {
     await ensureBluetooth();
+    // The native picker's texts are global: set them for this kind of device.
+    await BleClient.setDisplayStrings({
+      ...this.profile.picker,
+      cancel: 'Cancel',
+      ...(showAll ? { availableDevices: 'All Bluetooth devices nearby' } : {}),
+    }).catch(() => undefined);
     let device: BleDevice;
     try {
       device = await BleClient.requestDevice(
